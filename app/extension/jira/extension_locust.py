@@ -49,6 +49,6 @@ def app_license_action(locust):
 
     # logger.locust_info(f'App license check Locust Info')  
     # logger.info(f'App license check') 
-    if 'valid' not in content:
-        logger.error(f"'valid' was not found in {content}")
-    assert 'valid' in content  # assert specific string in response content
+    if '"status":"valid"' not in content:  # plain 'valid' would also accept "invalid"
+        logger.error(f"The app licence is not valid: {content}")
+    assert '"status":"valid"' in content  # assert specific string in response content
