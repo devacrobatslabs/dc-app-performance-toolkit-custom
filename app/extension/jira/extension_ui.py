@@ -5,6 +5,7 @@ from selenium.webdriver.common.by import By
 from selenium.common.exceptions import NoSuchElementException
 from selenium.common.exceptions import ElementClickInterceptedException
 
+from extension.period_list import THIS_WEEK, open_period_list
 from selenium_ui.base_page import BasePage
 from selenium_ui.conftest import print_timing
 from selenium_ui.jira.pages.pages import Login
@@ -120,9 +121,8 @@ def app_add_gadget(jira_webdriver, jira_datasets, gadgetId, isLoadMore, isMulti,
             @print_timing(f'{testName}: configure data source')
             def sub_measure():
                 page.wait_until_clickable((By.ID, 'data-set-name')).send_keys(dsName)
-                page.wait_until_clickable((By.ID, 'predefined-period')).click()
-                page.wait_until_visible((By.CSS_SELECTOR, '.MuiMenu-list li[data-value=\'thisWeek\']'))
-                page.wait_until_clickable((By.CSS_SELECTOR, '.MuiMenu-list li[data-value=\'thisWeek\']')).click()
+                open_period_list(page)
+                page.wait_until_clickable(THIS_WEEK).click()
 
                 if page.get_elements((By.CSS_SELECTOR, '.MuiMenu-list')):
                     try:
@@ -137,14 +137,12 @@ def app_add_gadget(jira_webdriver, jira_datasets, gadgetId, isLoadMore, isMulti,
                     except:
                         pass
                 
-                try: #first click may click the backdrop of the open select box
-                   page.wait_until_clickable((By.CSS_SELECTOR, '.ReactModal__Content label[for=\'textarea-jql\']')).click()
-                except: #retry
-                   try:
-                      page.wait_until_clickable((By.CSS_SELECTOR, '.ReactModal__Content label[for=\'textarea-jql\']')).click() 
-                   except: #retry 
-                      page.wait_until_clickable((By.CSS_SELECTOR, '.ReactModal__Content label[for=\'textarea-jql\']')).click() 
-                   
+                toggle_jql = (By.CSS_SELECTOR, '.ReactModal__Content #toggle-jql')
+                try:  # the backdrop of the period list may take the first click
+                    page.wait_until_clickable(toggle_jql).click()
+                except ElementClickInterceptedException:
+                    page.wait_until_clickable(toggle_jql).click()
+
                 
                 if isHistory:
                     page.wait_until_clickable((By.ID,'textarea-jql')).send_keys(JQL_HISTORY)
@@ -188,7 +186,7 @@ def app_add_gadget(jira_webdriver, jira_datasets, gadgetId, isLoadMore, isMulti,
             @print_timing(f'{testName}: save config')
             def sub_measure():
                 page.wait_until_invisible((By.CSS_SELECTOR, '.ReactModal__Overlay'))
-                page.wait_until_clickable((By.XPATH, '//button[text()[contains(.,\'Save\')]]')).click()
+                page.wait_until_clickable((By.CSS_SELECTOR, 'form button.maui-button.primary[type=\'submit\']')).click()
                 # page.wait_until_invisible((By.CSS_SELECTOR,'button.maui-button.primary.wide'))
             sub_measure()
 
@@ -201,13 +199,30 @@ def app_add_gadget(jira_webdriver, jira_datasets, gadgetId, isLoadMore, isMulti,
             @print_timing(f'{testName}: delete gadget')
             def sub_measure():
                 page.driver.switch_to.parent_frame()
-                page.wait_until_clickable((By.CSS_SELECTOR, '.gadget-menu button.aui-dd-trigger')).click()
+                page.wait_until_clickable((By.CSS_SELECTOR, '.gadget-menu button.aui-dropdown2-trigger')).click()
                 page.wait_until_clickable((By.CSS_SELECTOR, '.gadget-menu .dropdown-item .delete')).click()
                 page.driver.switch_to.alert.accept()
                 page.driver.switch_to.default_content()
                 page.wait_until_visible((By.CSS_SELECTOR, '.column.first.empty'))
             sub_measure()
     measure()
+
+
+def pass_admin_prompts(page):
+    # Waits for what is really on the page, so a prompt that is not shown costs no time. Fails if nothing shows.
+    login = (By.ID, 'username-field')
+    websudo = (By.ID, 'login-form-authenticatePassword')
+    content = (By.CSS_SELECTOR, '.po-page')
+
+    page.wait_until_any_ec_presented((login, websudo, content))
+    if page.element_exists(login):
+        page.wait_until_clickable(login).send_keys(JIRA_SETTINGS.admin_login)
+        page.wait_until_clickable((By.ID, 'password-field')).send_keys(JIRA_SETTINGS.admin_password)
+        page.wait_until_clickable((By.ID, 'login-button')).click()
+        page.wait_until_any_ec_presented((websudo, content))
+    if page.element_exists(websudo):
+        page.wait_until_clickable(websudo).send_keys(JIRA_SETTINGS.admin_password)
+        page.get_element((By.ID, 'login-form-submit')).click()
 
 
 def app_add_remove_work_calendar(jira_webdriver, datasets):
@@ -219,20 +234,7 @@ def app_add_remove_work_calendar(jira_webdriver, datasets):
         page.go_to_url(f"{JIRA_SETTINGS.server_url}/secure/ObjectivesWorkCalendarsAction!default.jspa")
 
         close_info_popups(page)
-        try:
-            page.wait_until_clickable((By.ID, 'username-field')).send_keys(JIRA_SETTINGS.admin_login)
-            page.wait_until_clickable((By.ID, 'password-field'))
-            page.get_element((By.ID, 'password-field')).send_keys(JIRA_SETTINGS.admin_password)
-            page.get_element((By.ID, 'login-button')).click()
-        except:
-            pass
-
-        try:
-            page.wait_until_clickable((By.ID, 'login-form-authenticatePassword'))
-            page.get_element((By.ID, 'login-form-authenticatePassword')).send_keys(JIRA_SETTINGS.admin_password)
-            page.get_element((By.ID, 'login-form-submit')).click()
-        except:
-            pass
+        pass_admin_prompts(page)
         # add calendar
         page.wait_until_visible((By.CSS_SELECTOR, '.po-page'))
         page.wait_until_clickable((By.CSS_SELECTOR, 'button[title=\'Add calendar\']')).click()
@@ -255,25 +257,13 @@ def app_change_color_palette(jira_webdriver, datasets):
         # navigate to color palette page
         page.go_to_url(f"{JIRA_SETTINGS.server_url}/secure/ObjectivesColorPaletteAction!default.jspa")
         # change color palette theme
-        # Already logged as admin from work calendar
-        # try:
-        #     page.wait_until_clickable((By.ID, 'username-field')).send_keys(JIRA_SETTINGS.admin_login)
-        #     page.wait_until_clickable((By.ID, 'password-field'))
-        #     page.get_element((By.ID, 'password-field')).send_keys(JIRA_SETTINGS.admin_password)
-        #     page.get_element((By.ID, 'login-button')).click()
-        # except:
-        #     pass
-
-        try:
-            page.wait_until_clickable((By.ID, 'login-form-authenticatePassword'))
-            page.get_element((By.ID, 'login-form-authenticatePassword')).send_keys(JIRA_SETTINGS.admin_password)
-            page.get_element((By.ID, 'login-form-submit')).click()
-        except:
-            pass
+        pass_admin_prompts(page)
         page.wait_until_visible((By.CSS_SELECTOR, '.po-page'))
         page.wait_until_clickable((By.CSS_SELECTOR, '.header-link[aria-label*=\'Atlas\']')).click()
         page.get_element((By.CSS_SELECTOR, '.color-palette button.maui-button.primary')).click()
-        page.wait_until_invisible((By.ID, '.color-palette .list-section'))
+        # the button is aria-busy until the server has answered; a refused save shows an error alert
+        page.wait_until_visible((By.CSS_SELECTOR, '.color-palette button.maui-button.primary[aria-busy="false"]'))
+        assert not page.get_elements((By.CSS_SELECTOR, '.alert-error')), 'The color palette was not saved'
     measure()
     
 
@@ -281,19 +271,12 @@ def app_delete_dashboard(jira_webdriver, jira_datasets):
     page = BasePage(jira_webdriver)
     @print_timing("selenium_delete_board")
     def measure():
-        page.wait_until_visible((By.CSS_SELECTOR,'#dash-options a.aui-dropdown2-trigger'))
-        page.get_element((By.CSS_SELECTOR, '#dash-options a.aui-dropdown2-trigger')).click()  # Wait dashboadr list is visible
-        close_info_popups(page)  # otherwise can't click on #delete_dashboard
-            
-        try: 
-            page.wait_until_visible((By.ID,'delete_dashboard'))
-            page.get_element((By.ID,'delete_dashboard')).click()  # click().perform()
-
-            page.wait_until_visible((By.ID,'delete-portal-page-submit'))
-            page.get_element((By.ID, 'delete-portal-page-submit')).click()
-            page.wait_until_invisible((By.CSS_SELECTOR, '.jira-dialog'))
-        except:
-            pass
+        page.wait_until_visible((By.ID, 'dashboard-tools-dropdown'))
+        close_info_popups(page)  # a popup can cover the menu
+        page.wait_until_clickable((By.ID, 'dashboard-tools-dropdown')).click()
+        page.wait_until_clickable((By.ID, 'delete_dashboard')).click()
+        page.wait_until_clickable((By.ID, 'delete-portal-page-submit')).click()
+        page.wait_until_invisible((By.ID, 'delete-portal-page-submit'))
     measure()
 
 def close_info_popups(page):
