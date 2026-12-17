@@ -5,6 +5,7 @@ from selenium.webdriver.common.by import By
 from selenium.common.exceptions import NoSuchElementException
 from selenium.common.exceptions import ElementClickInterceptedException
 
+from extension.period_list import THIS_WEEK, open_period_list
 from selenium_ui.base_page import BasePage
 from selenium_ui.conftest import print_timing
 from selenium_ui.jira.pages.pages import Login
@@ -120,9 +121,8 @@ def app_add_gadget(jira_webdriver, jira_datasets, gadgetId, isLoadMore, isMulti,
             @print_timing(f'{testName}: configure data source')
             def sub_measure():
                 page.wait_until_clickable((By.ID, 'data-set-name')).send_keys(dsName)
-                page.wait_until_clickable((By.ID, 'predefined-period')).click()
-                page.wait_until_visible((By.CSS_SELECTOR, '.MuiMenu-list li[data-value=\'thisWeek\']'))
-                page.wait_until_clickable((By.CSS_SELECTOR, '.MuiMenu-list li[data-value=\'thisWeek\']')).click()
+                open_period_list(page)
+                page.wait_until_clickable(THIS_WEEK).click()
 
                 if page.get_elements((By.CSS_SELECTOR, '.MuiMenu-list')):
                     try:
