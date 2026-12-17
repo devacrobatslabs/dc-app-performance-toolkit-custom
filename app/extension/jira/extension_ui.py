@@ -208,6 +208,23 @@ def app_add_gadget(jira_webdriver, jira_datasets, gadgetId, isLoadMore, isMulti,
     measure()
 
 
+def pass_admin_prompts(page):
+    # Waits for what is really on the page, so a prompt that is not shown costs no time. Fails if nothing shows.
+    login = (By.ID, 'username-field')
+    websudo = (By.ID, 'login-form-authenticatePassword')
+    content = (By.CSS_SELECTOR, '.po-page')
+
+    page.wait_until_any_ec_presented((login, websudo, content))
+    if page.element_exists(login):
+        page.wait_until_clickable(login).send_keys(JIRA_SETTINGS.admin_login)
+        page.wait_until_clickable((By.ID, 'password-field')).send_keys(JIRA_SETTINGS.admin_password)
+        page.wait_until_clickable((By.ID, 'login-button')).click()
+        page.wait_until_any_ec_presented((websudo, content))
+    if page.element_exists(websudo):
+        page.wait_until_clickable(websudo).send_keys(JIRA_SETTINGS.admin_password)
+        page.get_element((By.ID, 'login-form-submit')).click()
+
+
 def app_add_remove_work_calendar(jira_webdriver, datasets):
     page = BasePage(jira_webdriver) # /secure/ObjectivesWorkCalendarsAction!default.jspa
     @print_timing("selenium_app_add_remove_work_calendar")
@@ -217,20 +234,7 @@ def app_add_remove_work_calendar(jira_webdriver, datasets):
         page.go_to_url(f"{JIRA_SETTINGS.server_url}/secure/ObjectivesWorkCalendarsAction!default.jspa")
 
         close_info_popups(page)
-        try:
-            page.wait_until_clickable((By.ID, 'username-field')).send_keys(JIRA_SETTINGS.admin_login)
-            page.wait_until_clickable((By.ID, 'password-field'))
-            page.get_element((By.ID, 'password-field')).send_keys(JIRA_SETTINGS.admin_password)
-            page.get_element((By.ID, 'login-button')).click()
-        except:
-            pass
-
-        try:
-            page.wait_until_clickable((By.ID, 'login-form-authenticatePassword'))
-            page.get_element((By.ID, 'login-form-authenticatePassword')).send_keys(JIRA_SETTINGS.admin_password)
-            page.get_element((By.ID, 'login-form-submit')).click()
-        except:
-            pass
+        pass_admin_prompts(page)
         # add calendar
         page.wait_until_visible((By.CSS_SELECTOR, '.po-page'))
         page.wait_until_clickable((By.CSS_SELECTOR, 'button[title=\'Add calendar\']')).click()
@@ -253,21 +257,7 @@ def app_change_color_palette(jira_webdriver, datasets):
         # navigate to color palette page
         page.go_to_url(f"{JIRA_SETTINGS.server_url}/secure/ObjectivesColorPaletteAction!default.jspa")
         # change color palette theme
-        # Already logged as admin from work calendar
-        # try:
-        #     page.wait_until_clickable((By.ID, 'username-field')).send_keys(JIRA_SETTINGS.admin_login)
-        #     page.wait_until_clickable((By.ID, 'password-field'))
-        #     page.get_element((By.ID, 'password-field')).send_keys(JIRA_SETTINGS.admin_password)
-        #     page.get_element((By.ID, 'login-button')).click()
-        # except:
-        #     pass
-
-        try:
-            page.wait_until_clickable((By.ID, 'login-form-authenticatePassword'))
-            page.get_element((By.ID, 'login-form-authenticatePassword')).send_keys(JIRA_SETTINGS.admin_password)
-            page.get_element((By.ID, 'login-form-submit')).click()
-        except:
-            pass
+        pass_admin_prompts(page)
         page.wait_until_visible((By.CSS_SELECTOR, '.po-page'))
         page.wait_until_clickable((By.CSS_SELECTOR, '.header-link[aria-label*=\'Atlas\']')).click()
         page.get_element((By.CSS_SELECTOR, '.color-palette button.maui-button.primary')).click()
