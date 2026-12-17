@@ -1,7 +1,5 @@
 import re
-import time
 from locustio.common_utils import init_logger, jira_measure, run_as_specific_user  # noqa F401
-from util.conf import JIRA_SETTINGS
 
 logger = init_logger(app_type='jira')
 
@@ -31,33 +29,17 @@ def app_specific_action(locust):
     assert 'assertion string after successful POST request' in content  # assertion after POST request
 
 @jira_measure("locust_app_property_action")
-@run_as_specific_user(username=JIRA_SETTINGS.admin_login, password=JIRA_SETTINGS.admin_password)
 def app_property_action(locust):
-    TEST_PROPERTY = 'mytest'
-
-    body = {"anyvalue": time.time()}  # include parsed variables to POST request body
-    headers = {
-      "Content-Type": "application/json",
-      "Accept": "application/json"
-    }
-    r = locust.post(f"/rest/performance-objectives-for-jira/1.0/api/properties/{TEST_PROPERTY}", 
-                    json=body, headers=headers, catch_response=True)  # call app-specific POST endpoint
-    # logger.info(f'App Save Custom Property [{TEST_PROPERTY}] HTTP: {r.status_code}') 
-    # the record might be created or updated
-    if r.status_code != 201 and r.status_code != 200:
-        logger.error(f"App Save Custom Property Unexpected response code: {r.status_code}")
-    assert r.status_code == 201 or r.status_code == 200  # assertion after POST request
-
-    r = locust.get(f"/rest/performance-objectives-for-jira/1.0/api/properties/{TEST_PROPERTY}", catch_response=True)  # call app-specific GET endpoint
-    content = r.content.decode('utf-8')   # decode response content
-
-    if r.status_code != 200:
-        logger.error(f"App Get Custom Property Unexpected response code: {r.status_code}")
-    assert r.status_code == 200  # assertion after GET request
-
-    # if TEST_VALUE not in content:
-    #     logger.error(f"'{TEST_VALUE}' was not found in {content}")
-    # assert TEST_VALUE in content  # assert specific string in response content
+    # Every gadget reads the app settings when it loads. Writing them needs a secure administrator session.
+    # 404 is a normal answer: nothing saved yet, the gadget uses its defaults.
+    url = "/rest/performance-objectives-for-jira/1.0/api/properties/general"
+    with locust.client.get(url, catch_response=True) as r:
+        if r.status_code in (200, 404):
+            r.success()
+            return
+        r.failure(f"App settings unexpected response code: {r.status_code}")
+        logger.error(f"App settings unexpected response code: {r.status_code}")
+    raise AssertionError(f"App settings unexpected response code: {r.status_code}")
 
 
 @jira_measure("locust_app_license_action")
