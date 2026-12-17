@@ -137,14 +137,12 @@ def app_add_gadget(jira_webdriver, jira_datasets, gadgetId, isLoadMore, isMulti,
                     except:
                         pass
                 
-                try: #first click may click the backdrop of the open select box
-                   page.wait_until_clickable((By.CSS_SELECTOR, '.ReactModal__Content label[for=\'textarea-jql\']')).click()
-                except: #retry
-                   try:
-                      page.wait_until_clickable((By.CSS_SELECTOR, '.ReactModal__Content label[for=\'textarea-jql\']')).click() 
-                   except: #retry 
-                      page.wait_until_clickable((By.CSS_SELECTOR, '.ReactModal__Content label[for=\'textarea-jql\']')).click() 
-                   
+                toggle_jql = (By.CSS_SELECTOR, '.ReactModal__Content #toggle-jql')
+                try:  # the backdrop of the period list may take the first click
+                    page.wait_until_clickable(toggle_jql).click()
+                except ElementClickInterceptedException:
+                    page.wait_until_clickable(toggle_jql).click()
+
                 
                 if isHistory:
                     page.wait_until_clickable((By.ID,'textarea-jql')).send_keys(JQL_HISTORY)
@@ -188,7 +186,7 @@ def app_add_gadget(jira_webdriver, jira_datasets, gadgetId, isLoadMore, isMulti,
             @print_timing(f'{testName}: save config')
             def sub_measure():
                 page.wait_until_invisible((By.CSS_SELECTOR, '.ReactModal__Overlay'))
-                page.wait_until_clickable((By.XPATH, '//button[text()[contains(.,\'Save\')]]')).click()
+                page.wait_until_clickable((By.CSS_SELECTOR, 'form button.maui-button.primary[type=\'submit\']')).click()
                 # page.wait_until_invisible((By.CSS_SELECTOR,'button.maui-button.primary.wide'))
             sub_measure()
 
@@ -201,7 +199,7 @@ def app_add_gadget(jira_webdriver, jira_datasets, gadgetId, isLoadMore, isMulti,
             @print_timing(f'{testName}: delete gadget')
             def sub_measure():
                 page.driver.switch_to.parent_frame()
-                page.wait_until_clickable((By.CSS_SELECTOR, '.gadget-menu button.aui-dd-trigger')).click()
+                page.wait_until_clickable((By.CSS_SELECTOR, '.gadget-menu button.aui-dropdown2-trigger')).click()
                 page.wait_until_clickable((By.CSS_SELECTOR, '.gadget-menu .dropdown-item .delete')).click()
                 page.driver.switch_to.alert.accept()
                 page.driver.switch_to.default_content()
@@ -281,19 +279,12 @@ def app_delete_dashboard(jira_webdriver, jira_datasets):
     page = BasePage(jira_webdriver)
     @print_timing("selenium_delete_board")
     def measure():
-        page.wait_until_visible((By.CSS_SELECTOR,'#dash-options a.aui-dropdown2-trigger'))
-        page.get_element((By.CSS_SELECTOR, '#dash-options a.aui-dropdown2-trigger')).click()  # Wait dashboadr list is visible
-        close_info_popups(page)  # otherwise can't click on #delete_dashboard
-            
-        try: 
-            page.wait_until_visible((By.ID,'delete_dashboard'))
-            page.get_element((By.ID,'delete_dashboard')).click()  # click().perform()
-
-            page.wait_until_visible((By.ID,'delete-portal-page-submit'))
-            page.get_element((By.ID, 'delete-portal-page-submit')).click()
-            page.wait_until_invisible((By.CSS_SELECTOR, '.jira-dialog'))
-        except:
-            pass
+        page.wait_until_visible((By.ID, 'dashboard-tools-dropdown'))
+        close_info_popups(page)  # a popup can cover the menu
+        page.wait_until_clickable((By.ID, 'dashboard-tools-dropdown')).click()
+        page.wait_until_clickable((By.ID, 'delete_dashboard')).click()
+        page.wait_until_clickable((By.ID, 'delete-portal-page-submit')).click()
+        page.wait_until_invisible((By.ID, 'delete-portal-page-submit'))
     measure()
 
 def close_info_popups(page):
