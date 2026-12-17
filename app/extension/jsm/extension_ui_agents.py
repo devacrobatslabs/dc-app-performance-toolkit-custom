@@ -260,7 +260,9 @@ def app_change_color_palette(jira_webdriver, datasets):
         page.wait_until_visible((By.CSS_SELECTOR, '.po-page'))
         page.wait_until_clickable((By.CSS_SELECTOR, '.header-link[aria-label*=\'Atlas\']')).click()
         page.get_element((By.CSS_SELECTOR, '.color-palette button.maui-button.primary')).click()
-        page.wait_until_invisible((By.ID, '.color-palette .list-section'))
+        # the button is aria-busy until the server has answered; a refused save shows an error alert
+        page.wait_until_visible((By.CSS_SELECTOR, '.color-palette button.maui-button.primary[aria-busy="false"]'))
+        assert not page.get_elements((By.CSS_SELECTOR, '.alert-error')), 'The color palette was not saved'
     measure()
     
 
